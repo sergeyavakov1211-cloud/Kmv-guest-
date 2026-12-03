@@ -47,6 +47,21 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
 
+        CREATE TABLE IF NOT EXISTS requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            type TEXT NOT NULL DEFAULT 'other',
+            date TEXT DEFAULT '',
+            people TEXT DEFAULT '',
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            comment TEXT DEFAULT '',
+            city TEXT DEFAULT '',
+            hotel TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'new',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+
         CREATE TABLE IF NOT EXISTS messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             conversation_id INTEGER NOT NULL,
@@ -107,8 +122,53 @@ def get_places(search: str = ""):
 class ChatRequest(BaseModel):
     message: str
     conversation_id: int | None = None
+    context: str | None = None
 
-async def ask_qwen(history):
+class RequestIn(BaseModel):
+    title: str
+    type: str = "other"
+    date: str = ""
+    people: str = ""
+    name: str
+    phone: str
+    comment: str = ""
+    city: str = ""
+    hotel: str = ""
+
+class StatusIn(BaseModel):
+    status: str
+
+@app.post("/api/requests")
+def create_request(r: RequestIn):
+    if not r.name.strip() or not r.phone.strip():
+        raise HTTPException(status_code=400, detail="Укажите имя и телефон")
+    with closing(connect()) as db:
+        cur = db.execute(
+            """INSERT INTO requests(title, type, date, people, name, phone, comment, city, hotel)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (r.title[:200], r.type[:30], r.date[:40], r.people[:10], r.name[:100],
+             r.phone[:40], r.comment[:1000], r.city[:60], r.hotel[:120])
+        )
+        db.commit()
+    return {"id": cur.lastrowid, "status": "new"}
+
+@app.get("/api/requests")
+def list_requests():
+    # Для панели гостиницы. Перед публикацией в интернет закройте паролем.
+    with closing(connect()) as db:
+        rows = db.execute("SELECT * FROM requests ORDER BY id DESC LIMIT 200").fetchall()
+    return [dict(row) for row in rows]
+
+@app.post("/api/requests/{request_id}/status")
+def set_request_status(request_id: int, body: StatusIn):
+    if body.status not in ("new", "work", "done", "cancel"):
+        raise HTTPException(status_code=400, detail="Неверный статус")
+    with closing(connect()) as db:
+        db.execute("UPDATE requests SET status = ? WHERE id = ?", (body.status, request_id))
+        db.commit()
+    return {"ok": True}
+
+async def ask_qwen(history, context=None):
     if not QWEN_API_KEY:
         return (
             "AI-консьерж пока не подключён. Но я могу помочь с каталогом "
@@ -123,7 +183,12 @@ async def ask_qwen(history):
             "Помогаешь туристам путешествовать по Пятигорску и Кавказским "
             "Минеральным Водам. Отвечай на русском языке, понятно и полезно. "
             "Не выдумывай цены, расписания, наличие билетов и часы работы. "
-            "Если не уверен, прямо скажи об этом."
+            "Если не уверен, прямо скажи об этом. "
+            "Отвечай коротко и без markdown-разметки. "
+            "Опирайся только на справочник ниже, не добавляй от себя адреса, цены, "
+            "часы работы и номера маршрутов. Если в справочнике ответа нет, "
+            "предложи спросить на ресепшене."
+            + (("\n\nСПРАВОЧНИК:\n" + context[:12000]) if context else "")
         )
     }
 
@@ -186,7 +251,7 @@ async def chat(request: ChatRequest):
     history = [dict(row) for row in reversed(rows)]
 
     try:
-        answer = await ask_qwen(history)
+        answer = await ask_qwen(history, request.context)
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=502, detail=f"Не удалось связаться с Qwen: {exc}")
 
