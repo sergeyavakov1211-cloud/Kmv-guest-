@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b26">
+  <title>КМВ Гость — путешествуй с удовольствием</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">КМВ<span>Гость</span></a>
+    <span class="top-label">Путеводитель по Кавказу</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-content">
+        <span class="eyebrow">КАВКАЗСКИЕ МИНЕРАЛЬНЫЕ ВОДЫ</span>
+        <h1>Открой для себя<br>удивительный Кавказ</h1>
+        <p>Достопримечательности, маршруты и персональный AI-консьерж в одном месте.</p>
+        <a href="#places" class="primary-btn">Исследовать места</a>
+      </div>
+    </section>
+
+    <section class="section" id="places">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">ТВОЁ ПУТЕШЕСТВИЕ</span>
+          <h2>Интересные места</h2>
+        </div>
+        <input id="search" type="search" placeholder="Найти место...">
+      </div>
+      <div id="places-list" class="places-grid">
+        <p>Загружаем достопримечательности...</p>
+      </div>
+    </section>
+
+    <section class="chat-section" id="concierge">
+      <div>
+        <span class="eyebrow">ТВОЙ ПОМОЩНИК</span>
+        <h2>AI-консьерж</h2>
+        <p>Спроси, куда сходить, что посмотреть и как спланировать поездку.</p>
+      </div>
+      <div class="chat-box">
+        <div id="messages" class="messages">
+          <div class="message assistant">Привет! Я консьерж КМВ Гость. Чем могу помочь с путешествием?</div>
+        </div>
+        <form id="chat-form">
+          <input id="chat-input" autocomplete="off" placeholder="Например: что посмотреть в Пятигорске?">
+          <button type="submit">Отправить</button>
+        </form>
+        <div id="chat-status" class="chat-status"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>КМВ Гость · Путешествуй по Кавказу</footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
