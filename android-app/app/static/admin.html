@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>КМВ Гость · заявки</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f5f8f6;color:#19352f;margin:0;padding:16px;max-width:720px;margin-inline:auto}
+h1{font-size:1.3rem}input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #d3dfda}
+button{background:#168c78;color:#fff;border:0;cursor:pointer}button.alt{background:#fff;color:#19352f;border:1px solid #d3dfda}
+.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.muted{color:#6b7f78;font-size:.85rem}.st{font-weight:700;color:#168c78}
+</style></head><body>
+<h1>Заявки гостей</h1>
+<form id="f" class="row"><input id="t" type="password" placeholder="Пароль (ADMIN_TOKEN)" autocomplete="current-password"><button>Войти</button></form>
+<p id="msg" class="muted"></p><div id="list"></div>
+<script>
+const NAMES={new:"Новая",work:"В работе",done:"Выполнена",cancel:"Отменена"};
+let token="";
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{"X-Admin-Token":token,"Content-Type":"application/json"}});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.detail||r.status);}
+  return r.json();
+}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+async function load(){
+  const msg=document.getElementById("msg"),list=document.getElementById("list");
+  try{
+    const rows=await api("/api/requests");msg.textContent=rows.length?"":"Заявок пока нет.";list.replaceChildren();
+    rows.forEach(r=>{
+      const c=el("div","","card");
+      c.append(el("b",r.title+" · "+(NAMES[r.status]||r.status)));
+      c.append(el("div",[r.date,r.people&&r.people+" чел.",r.city,r.hotel].filter(Boolean).join(" · "),"muted"));
+      c.append(el("div",r.name+", "+r.phone));
+      if(r.comment)c.append(el("div",r.comment,"muted"));
+      const row=el("div","","row");
+      Object.keys(NAMES).forEach(s=>{const b=el("button",NAMES[s],s===r.status?"":"alt");
+        b.onclick=async()=>{await api("/api/requests/"+r.id+"/status",{method:"POST",body:JSON.stringify({status:s})});load();};row.append(b);});
+      c.append(row);list.append(c);
+    });
+  }catch(e){msg.textContent="Ошибка: "+e.message;}
+}
+document.getElementById("f").onsubmit=e=>{e.preventDefault();token=document.getElementById("t").value;load();};
+</script></body></html>
